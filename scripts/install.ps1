@@ -1,48 +1,29 @@
 param(
     [string]$Version = "latest",
     [string]$Repo = "jntm7/pitterm",
-    [string]$InstallDir = "$HOME\\.local\\bin"
+    [string]$InstallDir = "$HOME\.local\bin"
 )
 
 $ErrorActionPreference = "Stop"
 
 function Get-ArchPart {
     switch ($env:PROCESSOR_ARCHITECTURE.ToLower()) {
-        "amd64" { return "x64" }
+        "amd64" { return "amd64" }
         "arm64" { return "arm64" }
         default { throw "Unsupported architecture: $($env:PROCESSOR_ARCHITECTURE)" }
     }
 }
 
-if (-not ($IsWindows)) {
+if (-not ($IsWindows -or $PSVersionTable.PSEdition -eq "Desktop")) {
     throw "This installer script is for Windows PowerShell/pwsh."
 }
 
-$rid = "win-$(Get-ArchPart)"
-$apiBase = "https://api.github.com/repos/$Repo/releases"
+$assetName = "pitterm_windows_$(Get-ArchPart).zip"
 
 if ($Version -eq "latest") {
-    try {
-        $release = Invoke-RestMethod -Uri "$apiBase/latest"
-    }
-    catch {
-        throw "Failed to fetch latest release from $Repo. Ensure at least one GitHub Release exists and is publicly accessible."
-    }
+    $baseUrl = "https://github.com/$Repo/releases/latest/download"
 } else {
-    try {
-        $release = Invoke-RestMethod -Uri "$apiBase/tags/$Version"
-    }
-    catch {
-        throw "Failed to fetch release tag $Version from $Repo. Ensure the release/tag exists."
-    }
-}
-
-$tag = $release.tag_name
-$assetName = "pitterm-$($tag.TrimStart('v'))-$rid.zip"
-$asset = $release.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
-
-if (-not $asset) {
-    throw "Could not find asset $assetName in release $tag"
+    $baseUrl = "https://github.com/$Repo/releases/download/$Version"
 }
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -55,30 +36,43 @@ New-Item -ItemType Directory -Force -Path $tmpRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $extractPath | Out-Null
 
 try {
-    Write-Host "Downloading $assetName..."
+    Write-Host "Downloading $assetName ($Version)..."
     try {
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath
+        Invoke-WebRequest -Uri "$baseUrl/$assetName" -OutFile $zipPath
     }
     catch {
-        throw "Failed downloading $assetName. Confirm the asset exists in release $tag."
+        throw "Failed downloading $assetName from $baseUrl. Ensure the release exists and has this asset."
+    }
+
+    $checksumsPath = Join-Path $tmpRoot "checksums.txt"
+    $haveChecksums = $true
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/checksums.txt" -OutFile $checksumsPath
+    }
+    catch {
+        $haveChecksums = $false
+    }
+
+    if ($haveChecksums) {
+        $line = Get-Content $checksumsPath | Where-Object { $_ -match "\s$([regex]::Escape($assetName))$" } | Select-Object -First 1
+        if ($line) {
+            $expected = ($line -split "\s+")[0]
+            $actual = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+            if ($expected -ine $actual) {
+                throw "Checksum mismatch for $assetName."
+            }
+        }
     }
 
     Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
 
-    $binary = Get-ChildItem -Path $extractPath -Recurse -File |
-        Where-Object { $_.Name -ieq "F1Tui.exe" -or $_.Name -ieq "pitterm.exe" } |
-        Select-Object -First 1
-
-    if (-not $binary) {
-        $binary = Get-ChildItem -Path $extractPath -Recurse -File | Select-Object -First 1
-    }
-
-    if (-not $binary) {
-        throw "Could not locate binary in extracted archive."
+    $binary = Join-Path $extractPath "pitterm.exe"
+    if (-not (Test-Path $binary)) {
+        throw "Could not locate pitterm.exe in extracted archive."
     }
 
     $destPath = Join-Path $InstallDir "pitterm.exe"
-    Copy-Item -Path $binary.FullName -Destination $destPath -Force
+    Copy-Item -Path $binary -Destination $destPath -Force
 
     Write-Host "Installed pitterm to $destPath"
     Write-Host "Run: pitterm"
