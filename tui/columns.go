@@ -53,11 +53,7 @@ func (m Model) body(v colView, h int) []string {
 	if state != nil {
 		return pad(state)
 	}
-	gap := 0
-	if v.id == colSeasons {
-		gap = 1 // a blank row between years gives the short seasons list some air
-	}
-	return renderList(rows, p, v.w, h, gap, v.role)
+	return renderList(rows, p, v.w, h, v.role)
 }
 
 // pad indents text lines by one column, the same gap list rows leave for their marker.

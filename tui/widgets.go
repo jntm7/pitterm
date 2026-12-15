@@ -126,10 +126,9 @@ type row struct{ text, hex string }
 // In the active column the highlighted row fills it with a red ▌ and sits on a full-width charcoal bar.
 // In a column the user has passed, that row keeps a grey marker and every other row is dim.
 // A preview has no highlight at all: nothing is chosen there yet.
-// gap is the number of blank rows drawn after each row.
-func renderList(rows []row, p picker, w, h, gap int, r role) []string {
+func renderList(rows []row, p picker, w, h int, r role) []string {
 	var lines []string
-	for i := p.top; i < len(rows) && i < p.top+h && len(lines) < h; i++ {
+	for i := p.top; i < len(rows) && i < p.top+h; i++ {
 		marker, text := " ", lipgloss.NewStyle()
 		switch {
 		case r == roleActive && i == p.cur:
@@ -148,9 +147,6 @@ func renderList(rows []row, p picker, w, h, gap int, r role) []string {
 			textW -= 2
 		}
 		lines = append(lines, marker+prefix+text.Render(fit(label, textW)))
-		for g := 0; g < gap && len(lines) < h; g++ {
-			lines = append(lines, "")
-		}
 	}
 	return lines
 }

@@ -110,14 +110,18 @@ func TestTopBarCredit(t *testing.T) {
 	}
 }
 
-// Season years are indented, with a blank row between them.
-func TestSeasonsPaddedAndSpaced(t *testing.T) {
-	lines := renderList([]row{{text: "a"}, {text: "b"}}, picker{}, 18, 10, 1, rolePreview)
-	if len(lines) < 3 || lines[1] != "" || !strings.Contains(lines[2], "b") {
-		t.Errorf("gap 1: lines %q, want a row, a blank row, a row", lines)
-	}
+// Season years are indented and listed on consecutive rows.
+func TestSeasonsPaddedAndConsecutive(t *testing.T) {
 	d := newDriver(t, newFake(), 120, 30)
 	d.mustContain("▌  " + itoa(d.m.seasons[0]))
+	lines := strings.Split(d.m.View(), "\n")
+	for i, l := range lines {
+		if strings.Contains(l, "▌  "+itoa(d.m.seasons[0])) {
+			if !strings.Contains(lines[i+1], "  "+itoa(d.m.seasons[1])) {
+				t.Errorf("row after %d is %q, want %d", d.m.seasons[0], lines[i+1], d.m.seasons[1])
+			}
+		}
+	}
 }
 
 // Each session row leads with its kind's icon, so rows stay aligned whatever the session.
