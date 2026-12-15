@@ -1,8 +1,21 @@
 # PitTerm
 
-F1 historical statistics in your terminal. PitTerm is a single Go binary for macOS, Linux and Windows.
+<!-- markdownlint-disable-next-line MD033 -->
+<div align="center">
 
-## Installation
+  ![License](https://img.shields.io/github/license/jntm7/pitterm)
+  ![Release](https://img.shields.io/github/v/release/jntm7/pitterm?color=E10600)
+  ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+  ![Homebrew](https://img.shields.io/badge/Homebrew-jntm7%2Ftap-FBB040?logo=homebrew&logoColor=white)
+  ![Bubble Tea](https://img.shields.io/badge/TUI-Bubble%20Tea-FF75B5)
+
+</div>
+
+F1 history in your terminal. Browse seasons, races and sessions, then read results, weather, pit stops, standings and team line-ups from 2023 onward.
+
+PitTerm is a single Go binary for macOS, Linux and Windows. It reads public data from OpenF1 and Jolpica, so it needs no account or API key.
+
+## Install
 
 ### Homebrew
 
@@ -55,9 +68,21 @@ cd pitterm
 go build -o pitterm .
 ```
 
-## Usage
+## CLI Usage
 
-Run `pitterm`. Run `pitterm --version` to print the version.
+```bash
+pitterm                  # Open the TUI
+pitterm --version        # Print the version (or -v)
+pitterm --help           # Show usage and environment variables (or -h)
+```
+
+Every setting in [Configuration](#configuration) can be overridden for one run with an environment variable:
+
+```bash
+PITTERM_REQUEST_TIMEOUT_SECONDS=20 PITTERM_CACHE_TTL_MINUTES=60 pitterm
+```
+
+## TUI Usage
 
 PitTerm browses F1 history in columns, like the Finder's column view. Each column lists what is inside the row you highlight, so the next column is already filled in before you open it:
 
