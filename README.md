@@ -1,19 +1,13 @@
 # PitTerm
 
-<!-- markdownlint-disable-next-line MD033 -->
-<div align="center">
+<img src="https://github.com/user-attachments/assets/9539b978-bb9e-4d51-8802-cf8c76446878"/>
 
-  ![License](https://img.shields.io/github/license/jntm7/pitterm)
-  ![Release](https://img.shields.io/github/v/release/jntm7/pitterm?color=E10600)
-  ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
-  ![Homebrew](https://img.shields.io/badge/Homebrew-jntm7%2Ftap-FBB040?logo=homebrew&logoColor=white)
-  ![Bubble Tea](https://img.shields.io/badge/TUI-Bubble%20Tea-FF75B5)
+![License](https://img.shields.io/github/license/jntm7/pitterm)
+![Release](https://img.shields.io/github/v/release/jntm7/pitterm?color=E10600)
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+![Homebrew](https://img.shields.io/badge/Homebrew-jntm7%2Ftap-FBB040?logo=homebrew&logoColor=white)
 
-</div>
-
-F1 history in your terminal. Browse seasons, races and sessions, then read results, weather, pit stops, standings and team line-ups from 2023 onward.
-
-PitTerm is a single Go binary for macOS, Linux and Windows. It reads public data from OpenF1 and Jolpica, so it needs no account or API key.
+Access and view historical F1 data from the terminal. Browse seasons, races and sessions, then read results, weather, pit stops, standings and team line-ups from 2023 onward. It reads public data from OpenF1 and Jolpica, so it needs no account or API key.
 
 ## Install
 
@@ -134,8 +128,7 @@ Set these environment variables to change the defaults.
 
 Recommended terminals:
 
-- **macOS**: iTerm2, kitty, alacritty
-- **Linux**: kitty, alacritty, GNOME Terminal
+- **macOS/Linux**: Rex, Ghostty, kitty, iTerm2
 - **Windows**: Windows Terminal (PowerShell or pwsh)
 
 ## Data Sources
