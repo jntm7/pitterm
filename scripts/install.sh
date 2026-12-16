@@ -6,7 +6,7 @@ VERSION="latest"
 INSTALL_DIR="${PITTERM_INSTALL_DIR:-$HOME/.local/bin}"
 
 usage() {
-  cat <<'EOF'
+  cat <<'USAGE'
 Usage: install.sh [--version <tag>] [--repo <owner/name>] [--install-dir <path>]
 
 Examples:
@@ -15,7 +15,7 @@ Examples:
 
 Environment:
   PITTERM_INSTALL_DIR  Override install directory (default: ~/.local/bin)
-EOF
+USAGE
 }
 
 while [[ $# -gt 0 ]]; do
@@ -54,110 +54,72 @@ if ! command -v tar >/dev/null 2>&1; then
   exit 1
 fi
 
-os="$(uname -s)"
-arch="$(uname -m)"
-
-case "$os" in
-  Darwin)
-    os_part="osx"
-    ;;
-  Linux)
-    os_part="linux"
-    ;;
+case "$(uname -s)" in
+  Darwin) os="darwin" ;;
+  Linux) os="linux" ;;
   *)
-    echo "Unsupported OS: $os" >&2
+    echo "Unsupported OS: $(uname -s)" >&2
     exit 1
     ;;
 esac
 
-case "$arch" in
-  x86_64|amd64)
-    arch_part="x64"
-    ;;
-  arm64|aarch64)
-    arch_part="arm64"
-    ;;
+case "$(uname -m)" in
+  x86_64|amd64) arch="amd64" ;;
+  arm64|aarch64) arch="arm64" ;;
   *)
-    echo "Unsupported architecture: $arch" >&2
+    echo "Unsupported architecture: $(uname -m)" >&2
     exit 1
     ;;
 esac
 
-rid="${os_part}-${arch_part}"
-
-api_base="https://api.github.com/repos/${REPO}/releases"
-
-fetch_json() {
-  local url="$1"
-  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$url"
-  else
-    curl -fsSL "$url"
-  fi
-}
+asset_name="pitterm_${os}_${arch}.tar.gz"
 
 if [[ "$VERSION" == "latest" ]]; then
-  if ! release_json="$(fetch_json "${api_base}/latest")"; then
-    echo "Failed to fetch latest release from ${REPO}." >&2
-    echo "Possible causes:" >&2
-    echo "  - No GitHub Releases published yet" >&2
-    echo "  - Repository is private (set GITHUB_TOKEN)" >&2
-    echo "  - Repo or branch name is incorrect" >&2
-    exit 1
-  fi
+  base_url="https://github.com/${REPO}/releases/latest/download"
 else
-  if ! release_json="$(fetch_json "${api_base}/tags/${VERSION}")"; then
-    echo "Failed to fetch release tag ${VERSION} from ${REPO}." >&2
-    echo "Make sure the tag exists and has release assets uploaded." >&2
-    exit 1
-  fi
-fi
-
-tag="$(printf '%s' "$release_json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')"
-asset_name="pitterm-${tag#v}-${rid}.tar.gz"
-
-download_url="$(printf '%s' "$release_json" | python3 -c 'import sys,json; rel=json.load(sys.stdin); name=sys.argv[1]; assets=rel.get("assets",[]); print(next((a["browser_download_url"] for a in assets if a.get("name")==name), ""))' "$asset_name")"
-
-if [[ -z "$download_url" ]]; then
-  echo "Could not find asset ${asset_name} on release ${tag}." >&2
-  exit 1
+  base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 fi
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 archive_path="${tmp_dir}/${asset_name}"
-echo "Downloading ${asset_name}..."
-if ! curl -fL "$download_url" -o "$archive_path"; then
-  echo "Failed downloading ${asset_name}." >&2
-  echo "Confirm this file exists in release ${tag}:" >&2
-  echo "  ${asset_name}" >&2
+echo "Downloading ${asset_name} (${VERSION})..."
+if ! curl -fL "${base_url}/${asset_name}" -o "$archive_path"; then
+  echo "Failed downloading ${asset_name} from ${base_url}." >&2
+  echo "Possible causes:" >&2
+  echo "  - No GitHub Release published yet, or the tag does not exist" >&2
+  echo "  - The release has no asset named ${asset_name}" >&2
+  echo "  - Repo name is incorrect: ${REPO}" >&2
   exit 1
+fi
+
+if curl -fsSL "${base_url}/checksums.txt" -o "${tmp_dir}/checksums.txt"; then
+  expected="$(awk -v f="$asset_name" '$2 == f { print $1 }' "${tmp_dir}/checksums.txt")"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$archive_path" | awk '{ print $1 }')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$archive_path" | awk '{ print $1 }')"
+  else
+    actual=""
+  fi
+  if [[ -n "$expected" && -n "$actual" && "$expected" != "$actual" ]]; then
+    echo "Checksum mismatch for ${asset_name}." >&2
+    exit 1
+  fi
 fi
 
 extract_dir="${tmp_dir}/extract"
 mkdir -p "$extract_dir"
 tar -xzf "$archive_path" -C "$extract_dir"
 
-binary_path="$(python3 - <<PY
-import pathlib
-root = pathlib.Path("${extract_dir}")
-candidates = []
-for p in root.rglob("*"):
-    if p.is_file() and p.name in ("F1Tui", "pitterm"):
-        candidates.append(p)
-if candidates:
-    print(candidates[0])
-PY
-)"
-
-if [[ -z "$binary_path" ]]; then
-  echo "Could not locate binary in extracted archive." >&2
+if [[ ! -f "${extract_dir}/pitterm" ]]; then
+  echo "Could not locate pitterm in the extracted archive." >&2
   exit 1
 fi
 
 mkdir -p "$INSTALL_DIR"
-install -m 0755 "$binary_path" "$INSTALL_DIR/pitterm"
+install -m 0755 "${extract_dir}/pitterm" "$INSTALL_DIR/pitterm"
 
 echo "Installed pitterm to ${INSTALL_DIR}/pitterm"
 if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then

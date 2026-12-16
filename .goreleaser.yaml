@@ -1,0 +1,62 @@
+version: 2
+
+project_name: pitterm
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: pitterm
+    main: .
+    binary: pitterm
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - id: default
+    name_template: "pitterm_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+brews:
+  - name: pitterm
+    repository:
+      owner: jntm7
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: https://github.com/jntm7/pitterm
+    description: F1 historical statistics in your terminal
+    license: MIT
+    install: |
+      bin.install "pitterm"
+    test: |
+      system "#{bin}/pitterm", "--version"
